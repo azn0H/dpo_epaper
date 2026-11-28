@@ -158,6 +158,12 @@ function updateWalkSummary() {
   infoEl.textContent = `Chůze na zastávku: ~${walkMin} min (${formatDistance(walkMeters)})`;
 }
 
+const CATCH_ICONS = {
+  yes: `<svg class="catch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  tight: `<svg class="catch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+  no: `<svg class="catch-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+};
+
 function getCatchBadgeHtml(dep) {
   if (!state.walkInfo) return '';
   const targetTs = dep.realtimeDeparture || dep.scheduledDeparture;
@@ -169,13 +175,13 @@ function getCatchBadgeHtml(dep) {
 
   if (marginSec >= 90) {
     const reserveMin = Math.floor(marginSec / 60);
-    return `<span class="catch-badge catch-yes" title="Rezerva ~${reserveMin} min">✓ Stihneš (+${reserveMin}m)</span>`;
+    return `<span class="catch-badge catch-yes" title="Rezerva ~${reserveMin} min">${CATCH_ICONS.yes}Stihneš (+${reserveMin}m)</span>`;
   }
   if (marginSec >= 0) {
-    return `<span class="catch-badge catch-tight" title="Rezerva jen ${marginSec} s">⚡ Tak tak (+${marginSec}s)</span>`;
+    return `<span class="catch-badge catch-tight" title="Rezerva jen ${marginSec} s">${CATCH_ICONS.tight}Tak tak (+${marginSec}s)</span>`;
   }
   const missMin = Math.ceil(Math.abs(marginSec) / 60);
-  return `<span class="catch-badge catch-no" title="Chybí ~${missMin} min">✕ Nestihneš</span>`;
+  return `<span class="catch-badge catch-no" title="Chybí ~${missMin} min">${CATCH_ICONS.no}Nestihneš</span>`;
 }
 
 function updateClock() {

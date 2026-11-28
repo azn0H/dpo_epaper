@@ -91,6 +91,43 @@ body {
   min-width: 210px;
 }
 
+.input-icon {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 15px;
+  height: 15px;
+  color: #9e9e9e;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.input-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.search-input-with-icon {
+  padding-left: 34px !important;
+}
+
+.btn-icon {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.catch-icon {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  vertical-align: -1px;
+  margin-right: 3px;
+}
+
 .search-input {
   width: 100%;
   padding: 8px 12px;
@@ -195,6 +232,9 @@ body {
 .control-btn {
   border-radius: 8px;
   padding: 7px 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .control-btn-accent {
