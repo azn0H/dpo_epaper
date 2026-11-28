@@ -2,10 +2,15 @@ package cz.dpo.epaper
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.Context
 import android.content.pm.PackageManager
+import android.location.Location
+import android.location.LocationManager
 import android.os.Build
 import android.os.Bundle
+import android.webkit.GeolocationPermissions
 import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
 import android.webkit.WebView
@@ -17,11 +22,12 @@ import androidx.core.content.ContextCompat
 import cz.dpo.epaper.model.DepartureItem
 import cz.dpo.epaper.network.DpoApiClient
 import cz.dpo.epaper.notifications.DepartureNotificationHelper
+import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
 class MainActivity : ComponentActivity() {
-    private val requestPermissionLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
+    private val requestPermissionsLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ -> }
 
     private lateinit var webView: WebView
 
@@ -30,21 +36,37 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         DepartureNotificationHelper.ensureChannel(this)
 
+        val permissionsToRequest = mutableListOf(
+            Manifest.permission.ACCESS_FINE_LOCATION,
+            Manifest.permission.ACCESS_COARSE_LOCATION
+        )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
-                != PackageManager.PERMISSION_GRANTED
-            ) {
-                requestPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-            }
+            permissionsToRequest.add(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        val missing = permissionsToRequest.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+        if (missing.isNotEmpty()) {
+            requestPermissionsLauncher.launch(missing.toTypedArray())
         }
 
         webView = WebView(this).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
+            settings.setGeolocationEnabled(true)
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
 
             addJavascriptInterface(AndroidBridge(), "AndroidBridge")
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onGeolocationPermissionsShowPrompt(
+                    origin: String?,
+                    callback: GeolocationPermissions.Callback?
+                ) {
+                    callback?.invoke(origin, true, false)
+                }
+            }
 
             webViewClient = object : WebViewClient() {
                 override fun shouldInterceptRequest(
@@ -101,6 +123,58 @@ class MainActivity : ComponentActivity() {
     }
 
     inner class AndroidBridge {
+        @JavascriptInterface
+        fun getCurrentLocationJson(): String {
+            val hasFine = ContextCompat.checkSelfPermission(
+                this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+            val hasCoarse = ContextCompat.checkSelfPermission(
+                this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION
+            ) == PackageManager.PERMISSION_GRANTED
+
+            if (!hasFine && !hasCoarse) {
+                runOnUiThread {
+                    requestPermissionsLauncher.launch(
+                        arrayOf(
+                            Manifest.permission.ACCESS_FINE_LOCATION,
+                            Manifest.permission.ACCESS_COARSE_LOCATION
+                        )
+                    )
+                }
+                return JSONObject().apply {
+                    put("ok", false)
+                    put("error", "Povol prosím přístup k poloze.")
+                }.toString()
+            }
+
+            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            val providers = listOf(
+                LocationManager.GPS_PROVIDER,
+                LocationManager.NETWORK_PROVIDER,
+                LocationManager.PASSIVE_PROVIDER
+            )
+            var best: Location? = null
+            for (p in providers) {
+                @SuppressLint("MissingPermission")
+                val loc = runCatching { lm.getLastKnownLocation(p) }.getOrNull()
+                if (loc != null && (best == null || loc.accuracy < best.accuracy)) {
+                    best = loc
+                }
+            }
+            return if (best != null) {
+                JSONObject().apply {
+                    put("ok", true)
+                    put("lat", best.latitude)
+                    put("lon", best.longitude)
+                }.toString()
+            } else {
+                JSONObject().apply {
+                    put("ok", false)
+                    put("error", "Poloha zatím není dostupná, zapni GPS.")
+                }.toString()
+            }
+        }
+
         @JavascriptInterface
         fun scheduleAlert(
             stopName: String,

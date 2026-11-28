@@ -645,6 +645,7 @@ function initAddressSearch() {
   const input = document.getElementById('addressInput');
   const resultsEl = document.getElementById('addressResults');
   const clearBtn = document.getElementById('clearAddressBtn');
+  const locateBtn = document.getElementById('locateBtn');
 
   try {
     const savedAddr = JSON.parse(localStorage.getItem(ADDRESS_STORAGE_KEY) || 'null');
@@ -673,6 +674,52 @@ function initAddressSearch() {
     updateWalkSummary();
     updateCountdowns();
   });
+
+  if (locateBtn) {
+    locateBtn.addEventListener('click', () => {
+      const walkEl = document.getElementById('walkInfo');
+      walkEl.textContent = 'Zjišťuji aktuální polohu…';
+
+      if (window.AndroidBridge?.getCurrentLocationJson) {
+        try {
+          const res = JSON.parse(window.AndroidBridge.getCurrentLocationJson());
+          if (res.ok && res.lat && res.lon) {
+            applyAddress({
+              label: 'Moje aktuální poloha (GPS)',
+              lat: Number(res.lat),
+              lon: Number(res.lon),
+            });
+            return;
+          }
+          if (res.error && !navigator.geolocation) {
+            walkEl.textContent = res.error;
+            return;
+          }
+        } catch {
+          // fallback to navigator.geolocation
+        }
+      }
+
+      if (!navigator.geolocation) {
+        walkEl.textContent = 'Prohlížeč nepodporuje zjištění polohy.';
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          applyAddress({
+            label: 'Moje aktuální poloha (GPS)',
+            lat: pos.coords.latitude,
+            lon: pos.coords.longitude,
+          });
+        },
+        (err) => {
+          walkEl.textContent = `Polohu se nepodařilo zjistit (${err.message || 'povolte GPS'}).`;
+        },
+        { enableHighAccuracy: true, timeout: 10000 }
+      );
+    });
+  }
 
   async function runGeocode(term) {
     const res = await fetch(`/api/geocode?q=${encodeURIComponent(term)}`);
