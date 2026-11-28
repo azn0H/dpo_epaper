@@ -1,0 +1,76 @@
+package cz.dpo.epaper.notifications
+
+import android.app.AlarmManager
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.os.Build
+import cz.dpo.epaper.model.DepartureItem
+
+object DepartureNotificationHelper {
+    const val CHANNEL_ID = "dpo_departures_channel"
+    const val EXTRA_TITLE = "extra_title"
+    const val EXTRA_BODY = "extra_body"
+
+    fun ensureChannel(context: Context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                "Odjezdy DPO",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Upozornění na odchod z adresy na zastávku"
+            }
+            manager.createNotificationChannel(channel)
+        }
+    }
+
+    /**
+     * Naplánuje notifikaci přesně na čas (odjezd - chůze - 90s rezerva).
+     * Pokud je čas odchodu už v méně než 15 s, upozorní okamžitě.
+     */
+    fun scheduleLeaveAlert(
+        context: Context,
+        stopName: String,
+        departure: DepartureItem,
+        walkSeconds: Int,
+    ): String {
+        ensureChannel(context)
+        val nowSec = System.currentTimeMillis() / 1000L
+        val bufferSec = 90L
+        val leaveInSec = (departure.targetTimestampSec - nowSec) - walkSeconds - bufferSec
+
+        val ecvPart = departure.vehicleNumber?.let { " (EČV $it)" } ?: ""
+        val walkMin = (walkSeconds + 59) / 60
+        val title = "Vyraz na zastávku $stopName!"
+        val body = "Linka ${departure.shortName}$ecvPart směr ${departure.headsign} — chůze ~$walkMin min."
+
+        val intent = Intent(context, DepartureAlarmReceiver::class.java).apply {
+            putExtra(EXTRA_TITLE, title)
+            putExtra(EXTRA_BODY, body)
+        }
+
+        val requestCode = departure.tripId.hashCode()
+        val pendingIntent = PendingIntent.getBroadcast(
+            context,
+            requestCode,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val triggerAtMillis = System.currentTimeMillis() + (leaveInSec.coerceAtLeast(2L) * 1000L)
+
+        alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+
+        return if (leaveInSec <= 15) {
+            "Upozornění se zobrazí ihned — je čas vyrazit!"
+        } else {
+            val mins = leaveInSec / 60
+            "Upozornění nastaveno za $mins min (90 s rezerva před chůzí)"
+        }
+    }
+}
