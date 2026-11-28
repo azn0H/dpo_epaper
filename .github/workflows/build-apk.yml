@@ -12,10 +12,10 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -29,15 +29,14 @@ jobs:
         run: gradle assembleDebug
 
       - name: Upload APK
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: dpo-epaper-debug-apk
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish Release with direct APK
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest
-          name: DPO E-Paper APK (latest)
-          files: app/build/outputs/apk/debug/app-debug.apk
-          overwrite: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes || true
+          gh release create latest app/build/outputs/apk/debug/app-debug.apk --title "DPO E-Paper APK (latest)" --notes "Automatické sestavení z větve main"
