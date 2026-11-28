@@ -633,6 +633,16 @@ function initSearch() {
     }, 250);
   });
 
+  input.addEventListener('keydown', async (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const term = input.value.trim();
+      if (term.length < 2) return;
+      resultsEl.classList.add('hidden');
+      await selectStopBySearch(term);
+    }
+  });
+
   document.addEventListener('click', (e) => {
     if (!e.target.closest('.search-wrap')) {
       resultsEl.classList.add('hidden');
