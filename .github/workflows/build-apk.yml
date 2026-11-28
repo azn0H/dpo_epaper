@@ -25,18 +25,21 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Build Debug APK
-        run: gradle assembleDebug
+      - name: Build Signed Release APK
+        run: |
+          keytool -genkeypair -v -keystore release.keystore -alias dpoepaper -keyalg RSA -keysize 2048 -validity 10000 -storepass dpo123456 -keypass dpo123456 -dname "CN=DPO Epaper, O=Local, C=CZ"
+          gradle assembleRelease -Pandroid.injected.signing.store.file="$PWD/release.keystore" -Pandroid.injected.signing.store.password=dpo123456 -Pandroid.injected.signing.key.alias=dpoepaper -Pandroid.injected.signing.key.password=dpo123456
+          cp app/build/outputs/apk/release/app-release.apk app/build/outputs/apk/release/dpo-epaper.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v7
         with:
-          name: dpo-epaper-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: dpo-epaper-apk
+          path: app/build/outputs/apk/release/dpo-epaper.apk
 
       - name: Publish Release with direct APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete latest --yes || true
-          gh release create latest app/build/outputs/apk/debug/app-debug.apk --title "DPO E-Paper APK (latest)" --notes "Automatické sestavení z větve main"
+          gh release create latest app/build/outputs/apk/release/dpo-epaper.apk --title "DPO E-Paper APK (latest)" --notes "Podepsaný Release APK z větve main"
