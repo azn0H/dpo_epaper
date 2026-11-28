@@ -195,6 +195,7 @@ export function ControlPanel({
             style={{
               fontVariantNumeric: 'tabular-nums',
               minWidth: 148,
+              marginLeft: 'auto',
               textAlign: 'right',
               whiteSpace: 'nowrap',
             }}
