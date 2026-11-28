@@ -95,9 +95,14 @@ class MainActivity : ComponentActivity() {
                                 val q = uri.getQueryParameter("q") ?: ""
                                 jsonResponse(DpoApiClient.geocodeRawJson(q))
                             }
-                            path == "/styles.css" -> assetResponse("styles.css", "text/css")
-                            path == "/app.js" -> assetResponse("app.js", "application/javascript")
-                            else -> assetResponse("index.html", "text/html")
+                            else -> {
+                                val assetPath = path.trimStart('/')
+                                if (assetPath.isNotEmpty() && assetExists(assetPath)) {
+                                    assetResponse(assetPath, mimeTypeFor(assetPath))
+                                } else {
+                                    assetResponse("index.html", "text/html")
+                                }
+                            }
                         }
                     } catch (e: Exception) {
                         jsonResponse("""{"status":"error","err_msg":"${e.message ?: "Error"}"}""")
@@ -157,6 +162,26 @@ class MainActivity : ComponentActivity() {
             mapOf("Cache-Control" to "no-store"),
             ByteArrayInputStream(json.toByteArray(Charsets.UTF_8))
         )
+    }
+
+    private fun assetExists(filename: String): Boolean {
+        return try {
+            assets.open(filename).use { true }
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun mimeTypeFor(filename: String): String {
+        return when {
+            filename.endsWith(".js") -> "application/javascript"
+            filename.endsWith(".css") -> "text/css"
+            filename.endsWith(".svg") -> "image/svg+xml"
+            filename.endsWith(".png") -> "image/png"
+            filename.endsWith(".woff2") -> "font/woff2"
+            filename.endsWith(".json") -> "application/json"
+            else -> "text/html"
+        }
     }
 
     private fun assetResponse(filename: String, mimeType: String): WebResourceResponse {

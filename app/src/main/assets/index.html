@@ -1,141 +1,19 @@
 <!DOCTYPE html>
 <html lang="cs">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DPO E-Paper — Odjezdová tabule</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link
-    href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700;800&display=swap"
-    rel="stylesheet"
-  />
-  <link rel="stylesheet" href="/styles.css" />
-</head>
-<body>
-  <div class="app-shell">
-    <!-- Sjednocený ovládací panel nad e-paperem -->
-    <header class="control-panel">
-      <div class="controls-row controls-row-top">
-        <div class="search-wrap">
-          <label for="stopSearchInput" class="sr-only">Vyhledat zastávku</label>
-          <span class="input-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-          </span>
-          <input
-            id="stopSearchInput"
-            type="text"
-            class="search-input search-input-with-icon"
-            placeholder="Hledat zastávku (Karolina, ÚAN, Poruba…)"
-            autocomplete="off"
-          />
-          <div id="searchResults" class="search-results hidden" role="listbox"></div>
-        </div>
-
-        <div class="controls-right">
-          <button id="refreshBtn" class="control-btn control-btn-accent" type="button" title="Aktualizovat nyní">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
-            <span>Obnovit</span>
-          </button>
-          <span id="syncStatus" class="sync-status">Načítám…</span>
-        </div>
-      </div>
-
-      <div class="controls-row controls-row-chips">
-        <div class="quick-stops" id="quickStops" aria-label="Rychlý výběr zastávek"></div>
-        <div id="platformBar" class="platform-bar hidden"></div>
-      </div>
-
-      <div class="controls-row controls-row-address">
-        <div class="address-wrap">
-          <label for="addressInput" class="sr-only">Moje adresa</label>
-          <span class="input-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-          </span>
-          <input
-            id="addressInput"
-            type="text"
-            class="search-input search-input-with-icon address-input"
-            placeholder="Moje adresa (např. Nádražní 15, Ostrava)…"
-            autocomplete="off"
-          />
-          <div id="addressResults" class="search-results hidden" role="listbox"></div>
-        </div>
-        <div class="address-actions">
-          <button id="locateBtn" class="control-btn" type="button" title="Použít moji aktuální GPS polohu">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/></svg>
-            <span>Poloha</span>
-          </button>
-          <button id="clearAddressBtn" class="control-btn hidden" type="button" title="Vymazat adresu" aria-label="Vymazat adresu">
-            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          </button>
-        </div>
-        <div id="walkInfo" class="walk-info">Zadej adresu nebo použij GPS pro výpočet chůze</div>
-      </div>
-    </header>
-
-    <!-- Vlastní DPO E-Paper tabule -->
-    <main class="epaper-frame" aria-live="polite">
-      <section class="epaper-board">
-        <!-- Tmavá hlavička e-paperu -->
-        <div class="epaper-header">
-          <div class="header-left">
-            <div id="dpoLogo" class="dpo-logo" title="Dopravní podnik Ostrava a.s."></div>
-            <div class="stop-info">
-              <div id="stopName" class="stop-name">Karolina</div>
-              <div id="stopPlatform" class="stop-platform">
-                <span>Stanoviště č. 2</span><span class="stop-platform-en"> / Platform no. 2</span>
-              </div>
-            </div>
-          </div>
-
-          <div class="header-right">
-            <div id="headerIcons" class="header-icons"></div>
-            <div id="clockDisplay" class="clock">--:--</div>
-          </div>
-        </div>
-
-        <!-- Tabulka odjezdů -->
-        <div class="table-scroll">
-          <div id="tableInner" class="table-inner" data-route-len="2">
-            <div class="column-labels">
-              <div class="col-label col-left">
-                <span class="col-label-main col-mhd">MHD</span>
-              </div>
-              <div class="col-label">
-                <span class="col-label-main">Linka</span>
-                <span class="col-label-sub">/ Line</span>
-              </div>
-              <div class="col-label">
-                <span class="col-label-main">EČV</span>
-                <span class="col-label-sub">/ Vehicle</span>
-              </div>
-              <div class="col-label col-left">
-                <span class="col-label-main">Směr</span>
-                <span class="col-label-sub">/ Direction</span>
-              </div>
-              <div class="col-label">
-                <span class="col-label-main">Obsazenost</span>
-                <span class="col-label-sub">/ Occupancy</span>
-              </div>
-              <div class="col-label col-minutes-hdr">
-                <span class="col-label-main">Odjezdy</span>
-                <span class="col-label-sub">/ Departures</span>
-              </div>
-            </div>
-
-            <div id="departuresList" class="departures-list">
-              <div class="empty-state">Načítám odjezdy…</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Volitelná sekce omezení (pokud existují) -->
-        <div id="restrictionsSection" class="restrictions-section hidden"></div>
-      </section>
-    </main>
-  </div>
-
-  <script src="/app.js"></script>
-</body>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>DPO E-Paper — Odjezdová tabule</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" crossorigin src="/assets/index-je_XJEqi.js"></script>
+    <link rel="stylesheet" crossorigin href="/assets/index-D_ZhIs0p.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
 </html>
