@@ -75,7 +75,21 @@ object DepartureNotificationHelper {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         val triggerAtMillis = System.currentTimeMillis() + (leaveInSec.coerceAtLeast(2L) * 1000L)
 
-        alarmManager.set(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+        val showIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, cz.dpo.epaper.MainActivity::class.java),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        try {
+            alarmManager.setAlarmClock(
+                AlarmManager.AlarmClockInfo(triggerAtMillis, showIntent),
+                pendingIntent
+            )
+        } catch (_: SecurityException) {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMillis, pendingIntent)
+        }
 
         return if (leaveInSec <= 15) {
             "Upozornění se zobrazí ihned — je čas vyrazit!"

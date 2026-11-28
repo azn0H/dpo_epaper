@@ -150,7 +150,7 @@ class MainActivity : ComponentActivity() {
         window.statusBarColor = 0xFFD5D5D5.toInt()
 
         setContentView(container)
-        webView.loadUrl("https://local.dpo.epaper/karolina/platform_2")
+        webView.loadUrl("https://local.dpo.epaper/")
     }
 
     private fun jsonResponse(json: String): WebResourceResponse {
