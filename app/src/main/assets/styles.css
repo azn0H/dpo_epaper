@@ -1,0 +1,706 @@
+:root {
+  --ep-paper: #e4e4e4;
+  --ep-ink: #353535;
+  --ep-header-bg: #353535;
+  --ep-header-text: #eaeaea;
+  --ep-icon-light: #e4e4e4;
+  --ep-muted: #979797;
+  --ep-col-mhd: 72px;
+  --ep-col-linka: 58px;
+  --ep-col-ecv: 78px;
+  --ep-col-minutes: 136px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100%;
+  background: #242424;
+  color: var(--ep-ink);
+  font-family: 'Roboto Condensed', 'Arial Narrow', Arial, sans-serif;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 14px 16px 24px;
+  gap: 10px;
+}
+
+/* --- Ovládací lišta nad e-paperem --- */
+.controls-bar {
+  width: 100%;
+  max-width: 1020px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  background: #303030;
+  border: 1px solid #484848;
+  border-radius: 10px;
+  padding: 10px 12px;
+  color: var(--ep-header-text);
+}
+
+.search-wrap {
+  position: relative;
+  flex: 1 1 260px;
+  min-width: 220px;
+}
+
+.search-input {
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: 6px;
+  border: 1px solid #5a5a5a;
+  background: #1f1f1f;
+  color: #f0f0f0;
+  font-family: inherit;
+  font-size: 16px;
+  outline: none;
+}
+
+.search-input:focus {
+  border-color: #b5b5b5;
+}
+
+.search-results {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  z-index: 100;
+  background: #2a2a2a;
+  border: 1px solid #555;
+  border-radius: 8px;
+  max-height: 320px;
+  overflow-y: auto;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.search-result-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #3c3c3c;
+  color: #eaeaea;
+  padding: 9px 12px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.search-result-item:last-child {
+  border-bottom: none;
+}
+
+.search-result-item:hover {
+  background: #3d3d3d;
+}
+
+.search-result-routes {
+  font-size: 13px;
+  color: #b5b5b5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 45%;
+}
+
+.quick-stops {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.quick-stop-btn,
+.control-btn,
+.platform-btn {
+  background: #3e3e3e;
+  color: #eaeaea;
+  border: 1px solid #585858;
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.quick-stop-btn:hover,
+.control-btn:hover,
+.platform-btn:hover {
+  background: #505050;
+}
+
+.quick-stop-btn.active,
+.platform-btn.active {
+  background: var(--ep-paper);
+  color: var(--ep-ink);
+  border-color: var(--ep-paper);
+  font-weight: 700;
+}
+
+.controls-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+}
+
+.sync-status {
+  font-size: 13px;
+  color: #b8b8b8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Lišta adresy a chůze --- */
+.address-bar {
+  width: 100%;
+  max-width: 1020px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  background: #2b2b2b;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #dcdcdc;
+  font-size: 14px;
+}
+
+.address-wrap {
+  position: relative;
+  flex: 1 1 300px;
+  min-width: 240px;
+}
+
+.walk-info {
+  font-size: 14px;
+  color: #cfcfcf;
+  font-variant-numeric: tabular-nums;
+  margin-left: auto;
+}
+
+/* --- Lišta stanovišť --- */
+.platform-bar {
+  width: 100%;
+  max-width: 1020px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  background: #2b2b2b;
+  border: 1px solid #444;
+  border-radius: 8px;
+  padding: 8px 12px;
+  color: #dcdcdc;
+  font-size: 14px;
+}
+
+.platform-bar-label {
+  font-weight: 700;
+  margin-right: 4px;
+  color: #eaeaea;
+}
+
+/* --- Vlastní E-Paper rámeček --- */
+.epaper-frame {
+  width: 100%;
+  max-width: 1020px;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.5);
+  border: 4px solid #181818;
+  background: var(--ep-paper);
+}
+
+.epaper-board {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 540px;
+  background: var(--ep-paper);
+  color: var(--ep-ink);
+}
+
+/* --- Hlavička e-paperu --- */
+.epaper-header {
+  background: var(--ep-header-bg);
+  color: var(--ep-header-text);
+  padding: 16px 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  column-gap: 14px;
+  row-gap: 8px;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.dpo-logo {
+  background: var(--ep-header-text);
+  border-radius: 2px;
+  padding: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+
+.dpo-logo svg {
+  height: 60px;
+  width: auto;
+  display: block;
+}
+
+.stop-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stop-name {
+  font-size: 30px;
+  font-weight: 600;
+  line-height: 1.05;
+  letter-spacing: 0.2px;
+  color: var(--ep-header-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.stop-platform {
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.2;
+  margin-top: 3px;
+  color: var(--ep-header-text);
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-left: auto;
+}
+
+.header-icons {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.header-icon {
+  width: 48px;
+  height: 48px;
+  background: var(--ep-header-bg);
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.header-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.clock {
+  font-size: 40px;
+  font-weight: 500;
+  line-height: 1;
+  letter-spacing: -1px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ep-header-text);
+}
+
+/* --- Tabulka odjezdů --- */
+.table-scroll {
+  background: var(--ep-paper);
+  padding: 0 22px 12px;
+  flex: 1 1 auto;
+  overflow-x: auto;
+}
+
+.table-inner {
+  display: grid;
+  min-width: 760px;
+  column-gap: 14px;
+  grid-template-columns:
+    var(--ep-col-mhd)
+    var(--ep-col-linka)
+    var(--ep-col-ecv)
+    1fr
+    auto
+    var(--ep-col-minutes);
+}
+
+.table-inner[data-route-len='1'] { --ep-col-linka: 48px; }
+.table-inner[data-route-len='2'] { --ep-col-linka: 58px; }
+.table-inner[data-route-len='3'] { --ep-col-linka: 80px; }
+.table-inner[data-route-len='4'] { --ep-col-linka: 104px; }
+
+.table-inner.has-wheelchair,
+.table-inner.has-ac {
+  --ep-col-mhd: 88px;
+}
+
+.table-inner.has-wheelchair.has-ac {
+  --ep-col-mhd: 112px;
+}
+
+.column-labels {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: end;
+  column-gap: 14px;
+  padding: 8px 6px 6px;
+  border-bottom: 2px solid var(--ep-ink);
+  color: var(--ep-ink);
+}
+
+.col-label {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.col-label.col-left {
+  align-items: flex-start;
+}
+
+.col-minutes-hdr {
+  margin-left: 10px;
+}
+
+.col-label-main {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  line-height: 1;
+  margin-bottom: 4px;
+}
+
+.col-label-main.col-mhd {
+  font-size: 24px;
+  margin-bottom: 0;
+}
+
+.col-label-sub {
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1;
+  margin-top: -2px;
+}
+
+.departures-list {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+}
+
+.departure-row {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  column-gap: 14px;
+  padding: 13px 6px;
+  border-bottom: 2px solid var(--ep-ink);
+  align-items: center;
+  line-height: 1;
+}
+
+.departure-row:last-child {
+  border-bottom: none;
+}
+
+/* MHD + typ linky + ikony výbavy */
+.mhd-cell {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--ep-ink);
+}
+
+.mode-badge {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.mode-type-tag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  line-height: 1;
+  color: var(--ep-ink);
+}
+
+.mhd-icon {
+  height: 25px;
+  width: auto;
+  flex: none;
+  fill: currentColor;
+}
+
+/* Linka */
+.route-num {
+  font-size: 38px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: var(--ep-ink);
+  line-height: 1;
+  display: flex;
+  justify-content: flex-end;
+  align-self: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* EČV */
+.ecv-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 2px;
+}
+
+.ecv-num {
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ep-ink);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.ecv-num.ecv-missing {
+  color: var(--ep-muted);
+  font-weight: 500;
+}
+
+.ecv-model {
+  font-size: 11px;
+  color: #555;
+  max-width: 78px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Směr + aktuální poloha spoje */
+.headsign-cell {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.headsign {
+  font-size: 28px;
+  font-weight: 400;
+  color: var(--ep-ink);
+  line-height: 1.05;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vehicle-location {
+  font-size: 13px;
+  font-weight: 500;
+  color: #525252;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Odznaky Stihneš / Nestihneš */
+.catch-badge {
+  display: inline-block;
+  margin-top: 2px;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  line-height: 1.1;
+}
+
+.catch-yes {
+  background: var(--ep-ink);
+  color: var(--ep-header-text);
+}
+
+.catch-tight {
+  border: 1.5px dashed var(--ep-ink);
+  color: var(--ep-ink);
+  background: transparent;
+}
+
+.catch-no {
+  border: 1px solid var(--ep-muted);
+  color: #666;
+  text-decoration: line-through;
+}
+
+/* Obsazenost + počet lidí */
+.occupancy-cell {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.occupancy-svg {
+  height: 30px;
+  width: auto;
+  flex: none;
+}
+
+.occupancy-stats {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 54px;
+  line-height: 1.05;
+}
+
+.occupancy-people {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--ep-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.occupancy-pct {
+  font-size: 13px;
+  font-weight: 500;
+  color: #555;
+  font-variant-numeric: tabular-nums;
+}
+
+.occupancy-na {
+  font-size: 15px;
+  color: var(--ep-muted);
+}
+
+/* Odjezd */
+.minutes-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+  margin-left: 10px;
+  gap: 2px;
+}
+
+.minutes-main {
+  font-size: 38px;
+  font-weight: 800;
+  color: var(--ep-ink);
+  line-height: 0.85;
+  white-space: nowrap;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+.minutes-unit {
+  font-size: 26px;
+  font-weight: 400;
+  margin-left: 5px;
+}
+
+.now-stars {
+  height: 22px;
+  width: auto;
+  fill: var(--ep-ink);
+}
+
+.exact-time {
+  font-size: 13px;
+  font-weight: 500;
+  color: #555;
+  font-variant-numeric: tabular-nums;
+}
+
+.empty-state {
+  grid-column: 1 / -1;
+  padding: 48px 12px;
+  text-align: center;
+  font-size: 22px;
+  color: var(--ep-muted);
+}
+
+.restrictions-section {
+  border-top: 2px solid var(--ep-ink);
+  padding: 10px 24px 14px;
+  font-size: 14px;
+  color: var(--ep-ink);
+  background: var(--ep-paper);
+}
+
+@media (max-width: 768px) {
+  .epaper-header {
+    padding: 12px 14px;
+  }
+  .dpo-logo svg {
+    height: 48px;
+  }
+  .stop-name {
+    font-size: 24px;
+  }
+  .clock {
+    font-size: 32px;
+  }
+  .table-scroll {
+    padding: 0 12px 10px;
+  }
+  .route-num,
+  .minutes-main {
+    font-size: 32px;
+  }
+  .headsign {
+    font-size: 23px;
+  }
+}

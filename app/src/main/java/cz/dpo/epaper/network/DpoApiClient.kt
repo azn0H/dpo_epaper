@@ -228,4 +228,119 @@ object DpoApiClient {
         val walkSeconds = (walkMeters / 1.33).roundToInt().coerceAtLeast(30)
         return WalkInfo(meters = walkMeters, seconds = walkSeconds)
     }
+
+    private fun postDpoServerBlocking(endpoint: String): JSONObject {
+        val conn = (URL(DPO_SERVER_URL).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 15000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json")
+            setRequestProperty("User-Agent", "DPO-Epaper-Android/1.0")
+        }
+        val payload = JSONObject().apply {
+            put("endpoint", endpoint)
+            put("apiMethod", "GET")
+            put("data", JSONObject())
+            put("host", JSONObject.NULL)
+        }.toString()
+        conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val raw = stream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        conn.disconnect()
+        return JSONObject(raw)
+    }
+
+    fun searchStopsRawJson(name: String): String {
+        val enc = URLEncoder.encode(name.trim(), "UTF-8")
+        return postDpoServerBlocking("navi/place?name=$enc&group=1&limit=25&stopsOnly=true&minimalNameLength=2").toString()
+    }
+
+    fun geocodeRawJson(query: String): String {
+        val trimmed = query.trim()
+        if (trimmed.length < 3) return """{"status":"ok","results":[]}"""
+        val biased = if (trimmed.contains("ostrava", ignoreCase = true)) trimmed else "$trimmed, Ostrava"
+        val enc = URLEncoder.encode(biased, "UTF-8")
+        val url = "$NOMINATIM_URL?format=jsonv2&countrycodes=cz&limit=6&addressdetails=1&q=$enc"
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 10000
+            readTimeout = 10000
+            setRequestProperty("User-Agent", "DPO-Epaper-Android/1.0")
+            setRequestProperty("Accept-Language", "cs,en")
+        }
+        val raw = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        conn.disconnect()
+        val arr = JSONArray(raw)
+        val outArr = JSONArray()
+        for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
+            outArr.put(JSONObject().apply {
+                put("displayName", item.optString("display_name"))
+                put("lat", item.optString("lat").toDoubleOrNull() ?: 0.0)
+                put("lon", item.optString("lon").toDoubleOrNull() ?: 0.0)
+            })
+        }
+        return JSONObject().apply {
+            put("status", "ok")
+            put("results", outArr)
+        }.toString()
+    }
+
+    fun fetchBoardRawJson(stopId: String): String {
+        val encStop = URLEncoder.encode(stopId, "UTF-8")
+        val epaperJson = postDpoServerBlocking("epaper/stop/$encStop/virtualContent?numberOfDepartures=16&cisStopID=$encStop&locale=cs")
+        val vehiclesJson = runCatching {
+            postDpoServerBlocking("transport/vehicle/list?page=dashboard&withTripId=1&vehicleStates=ride")
+        }.getOrNull()
+
+        val data = epaperJson.optJSONObject("data") ?: JSONObject()
+        val vehicleByTrip = mutableMapOf<String, JSONObject>()
+        val vehArr = vehiclesJson?.optJSONArray("data") ?: JSONArray()
+        for (i in 0 until vehArr.length()) {
+            val v = vehArr.optJSONObject(i) ?: continue
+            val tripId = v.optJSONObject("data")?.optString("tripID")
+            if (!tripId.isNullOrBlank()) vehicleByTrip[tripId] = v
+        }
+
+        val depsArr = data.optJSONArray("departures") ?: JSONArray()
+        val enrichedArr = JSONArray()
+        for (i in 0 until depsArr.length()) {
+            val d = depsArr.optJSONObject(i) ?: continue
+            val copy = JSONObject(d.toString())
+            val tripId = d.optString("tripId")
+            val matchedVeh = if (tripId.isNotBlank()) vehicleByTrip[tripId] else null
+            val vData = matchedVeh?.optJSONObject("data")
+            val vModel = matchedVeh?.optJSONObject("model")
+            val vPos = matchedVeh?.optJSONObject("config")?.optJSONObject("map")?.optJSONObject("position")
+            val occData = d.optJSONObject("occupancyData") ?: vData?.optJSONObject("occupancy")
+
+            copy.put("vehicleNumber", vData?.optInt("vehicleNumber")?.takeIf { it > 0 } ?: JSONObject.NULL)
+            copy.put("vehicleModel", vModel?.optString("name")?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+            copy.put("vehicleDelay", vData?.optInt("delay") ?: JSONObject.NULL)
+            copy.put("vehicleLastStopName", vData?.optString("lastStopName")?.takeIf { it.isNotBlank() } ?: JSONObject.NULL)
+            copy.put("vehicleLat", vPos?.optDouble("lat")?.takeIf { !it.isNaN() } ?: JSONObject.NULL)
+            copy.put("vehicleLng", vPos?.optDouble("lng")?.takeIf { !it.isNaN() } ?: JSONObject.NULL)
+            if (occData != null && !copy.has("occupancyData")) {
+                copy.put("occupancyData", occData)
+            }
+            if ((copy.isNull("occupancyInside") || !copy.has("occupancyInside")) && occData != null) {
+                copy.put("occupancyInside", occData.optInt("inside"))
+            }
+            if ((copy.isNull("occupancyPercentage") || !copy.has("occupancyPercentage")) && occData != null) {
+                copy.put("occupancyPercentage", occData.optInt("percentage"))
+            }
+            if ((copy.isNull("occupancyLevel") || !copy.has("occupancyLevel")) && occData != null) {
+                copy.put("occupancyLevel", occData.optInt("level"))
+            }
+            enrichedArr.put(copy)
+        }
+
+        data.put("departures", enrichedArr)
+        return JSONObject().apply {
+            put("status", "ok")
+            put("data", data)
+        }.toString()
+    }
 }

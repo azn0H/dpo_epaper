@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DPO E-Paper — Odjezdová tabule</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Ovládací lišta pro výběr zastávky -->
+    <header class="controls-bar">
+      <div class="search-wrap">
+        <label for="stopSearchInput" class="sr-only">Vyhledat zastávku</label>
+        <input
+          id="stopSearchInput"
+          type="text"
+          class="search-input"
+          placeholder="Hledat zastávku (např. Karolina, Hlavní nádraží, ÚAN)..."
+          autocomplete="off"
+        />
+        <div id="searchResults" class="search-results hidden" role="listbox"></div>
+      </div>
+
+      <div class="quick-stops" id="quickStops" aria-label="Rychlý výběr zastávek"></div>
+
+      <div class="controls-right">
+        <button id="refreshBtn" class="control-btn" type="button" title="Aktualizovat nyní">
+          ↻ Obnovit
+        </button>
+        <span id="syncStatus" class="sync-status">Načítám…</span>
+      </div>
+    </header>
+
+    <!-- Zadání adresy pro výpočet, zda spoj stihnu -->
+    <div class="address-bar">
+      <div class="address-wrap">
+        <label for="addressInput" class="sr-only">Moje adresa</label>
+        <input
+          id="addressInput"
+          type="text"
+          class="search-input address-input"
+          placeholder="Moje adresa (např. Nádražní 15, Ostrava) — ukáže, zda spoj stihneš…"
+          autocomplete="off"
+        />
+        <div id="addressResults" class="search-results hidden" role="listbox"></div>
+      </div>
+      <button id="clearAddressBtn" class="control-btn hidden" type="button" title="Vymazat adresu">
+        ✕ Vymazat
+      </button>
+      <div id="walkInfo" class="walk-info">Zadej adresu pro výpočet chůze na zastávku</div>
+    </div>
+
+    <!-- Výběr stanoviště (nástupiště) pro vybranou zastávku -->
+    <div id="platformBar" class="platform-bar hidden"></div>
+
+    <!-- Vlastní DPO E-Paper tabule -->
+    <main class="epaper-frame" aria-live="polite">
+      <section class="epaper-board">
+        <!-- Tmavá hlavička e-paperu -->
+        <div class="epaper-header">
+          <div class="header-left">
+            <div id="dpoLogo" class="dpo-logo" title="Dopravní podnik Ostrava a.s."></div>
+            <div class="stop-info">
+              <div id="stopName" class="stop-name">Karolina</div>
+              <div id="stopPlatform" class="stop-platform">
+                <span>Stanoviště č. 2</span><span class="stop-platform-en"> / Platform no. 2</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="header-right">
+            <div id="headerIcons" class="header-icons"></div>
+            <div id="clockDisplay" class="clock">--:--</div>
+          </div>
+        </div>
+
+        <!-- Tabulka odjezdů -->
+        <div class="table-scroll">
+          <div id="tableInner" class="table-inner" data-route-len="2">
+            <div class="column-labels">
+              <div class="col-label col-left">
+                <span class="col-label-main col-mhd">MHD</span>
+              </div>
+              <div class="col-label">
+                <span class="col-label-main">Linka</span>
+                <span class="col-label-sub">/ Line</span>
+              </div>
+              <div class="col-label">
+                <span class="col-label-main">EČV</span>
+                <span class="col-label-sub">/ Vehicle</span>
+              </div>
+              <div class="col-label col-left">
+                <span class="col-label-main">Směr</span>
+                <span class="col-label-sub">/ Direction</span>
+              </div>
+              <div class="col-label">
+                <span class="col-label-main">Obsazenost</span>
+                <span class="col-label-sub">/ Occupancy</span>
+              </div>
+              <div class="col-label col-minutes-hdr">
+                <span class="col-label-main">Odjezdy</span>
+                <span class="col-label-sub">/ Departures</span>
+              </div>
+            </div>
+
+            <div id="departuresList" class="departures-list">
+              <div class="empty-state">Načítám odjezdy…</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Volitelná sekce omezení (pokud existují) -->
+        <div id="restrictionsSection" class="restrictions-section hidden"></div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

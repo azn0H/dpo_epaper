@@ -1,36 +1,31 @@
 package cz.dpo.epaper
 
 import android.Manifest
-import android.content.Context
+import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
+import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
-import cz.dpo.epaper.model.BoardState
-import cz.dpo.epaper.model.StopGroup
-import cz.dpo.epaper.model.UserAddress
-import cz.dpo.epaper.model.WalkInfo
+import cz.dpo.epaper.model.DepartureItem
 import cz.dpo.epaper.network.DpoApiClient
 import cz.dpo.epaper.notifications.DepartureNotificationHelper
-import cz.dpo.epaper.ui.EpaperScreen
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import java.io.ByteArrayInputStream
 
 class MainActivity : ComponentActivity() {
     private val requestPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { _ -> }
 
+    private lateinit var webView: WebView
+
+    @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         DepartureNotificationHelper.ensureChannel(this)
@@ -43,131 +38,106 @@ class MainActivity : ComponentActivity() {
             }
         }
 
-        val prefs = getSharedPreferences("dpo_epaper_prefs", Context.MODE_PRIVATE)
-        val initialStopId = prefs.getString("stop_id", "Z59578S2") ?: "Z59578S2"
-        val initialAddrLabel = prefs.getString("addr_label", null)
-        val initialAddrLat = prefs.getFloat("addr_lat", Float.NaN)
-        val initialAddrLon = prefs.getFloat("addr_lon", Float.NaN)
-        val initialAddress = if (initialAddrLabel != null && !initialAddrLat.isNaN() && !initialAddrLon.isNaN()) {
-            UserAddress(initialAddrLabel, initialAddrLat.toDouble(), initialAddrLon.toDouble())
-        } else null
+        webView = WebView(this).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
 
-        setContent {
-            val scope = rememberCoroutineScope()
-            var selectedStopId by remember { mutableStateOf(initialStopId) }
-            var selectedGroup by remember { mutableStateOf<StopGroup?>(null) }
-            var boardState by remember { mutableStateOf<BoardState?>(null) }
-            var userAddress by remember { mutableStateOf(initialAddress) }
-            var walkInfo by remember { mutableStateOf<WalkInfo?>(null) }
-            var stopSuggestions by remember { mutableStateOf<List<StopGroup>>(emptyList()) }
-            var addressSuggestions by remember { mutableStateOf<List<UserAddress>>(emptyList()) }
-            var statusMessage by remember { mutableStateOf<String?>(null) }
-            var nowSec by remember { mutableLongStateOf(System.currentTimeMillis() / 1000L) }
+            addJavascriptInterface(AndroidBridge(), "AndroidBridge")
 
-            var searchStopJob by remember { mutableStateOf<Job?>(null) }
-            var searchAddrJob by remember { mutableStateOf<Job?>(null) }
+            webViewClient = object : WebViewClient() {
+                override fun shouldInterceptRequest(
+                    view: WebView?,
+                    request: WebResourceRequest?
+                ): WebResourceResponse? {
+                    val uri = request?.url ?: return null
+                    if (uri.host != "local.dpo.epaper") return null
 
-            fun recomputeWalk(board: BoardState?, addr: UserAddress?) {
-                walkInfo = if (addr != null && board?.stopLat != null && board.stopLon != null) {
-                    DpoApiClient.calculateWalkInfo(addr, board.stopLat, board.stopLon)
-                } else null
-            }
-
-            suspend fun refreshBoard(stopId: String) {
-                runCatching { DpoApiClient.fetchBoard(stopId) }
-                    .onSuccess {
-                        boardState = it
-                        recomputeWalk(it, userAddress)
-                    }
-            }
-
-            // Sekundový tik + 10s polling
-            LaunchedEffect(selectedStopId) {
-                refreshBoard(selectedStopId)
-                var ticks = 0
-                while (true) {
-                    delay(1000L)
-                    nowSec = System.currentTimeMillis() / 1000L
-                    ticks++
-                    if (ticks % 10 == 0) {
-                        refreshBoard(selectedStopId)
+                    val path = uri.path ?: "/"
+                    return try {
+                        when {
+                            path == "/api/board" -> {
+                                val stopId = uri.getQueryParameter("stopId") ?: "Z59578S2"
+                                jsonResponse(DpoApiClient.fetchBoardRawJson(stopId))
+                            }
+                            path == "/api/place" -> {
+                                val name = uri.getQueryParameter("name") ?: ""
+                                jsonResponse(DpoApiClient.searchStopsRawJson(name))
+                            }
+                            path == "/api/geocode" -> {
+                                val q = uri.getQueryParameter("q") ?: ""
+                                jsonResponse(DpoApiClient.geocodeRawJson(q))
+                            }
+                            path == "/styles.css" -> assetResponse("styles.css", "text/css")
+                            path == "/app.js" -> assetResponse("app.js", "application/javascript")
+                            else -> assetResponse("index.html", "text/html")
+                        }
+                    } catch (e: Exception) {
+                        jsonResponse("""{"status":"error","err_msg":"${e.message ?: "Error"}"}""")
                     }
                 }
             }
+        }
 
-            EpaperScreen(
-                board = boardState,
-                selectedGroup = selectedGroup,
-                selectedStopId = selectedStopId,
-                nowSec = nowSec,
-                userAddress = userAddress,
-                walkInfo = walkInfo,
-                stopSuggestions = stopSuggestions,
-                addressSuggestions = addressSuggestions,
-                statusMessage = statusMessage,
-                onSearchStops = { query ->
-                    searchStopJob?.cancel()
-                    if (query.trim().length < 2) {
-                        stopSuggestions = emptyList()
-                    } else {
-                        searchStopJob = scope.launch {
-                            delay(250L)
-                            stopSuggestions = runCatching { DpoApiClient.searchStops(query) }.getOrDefault(emptyList())
-                        }
-                    }
-                },
-                onSelectStopGroup = { group, explicitPlatform ->
-                    val nextStopId = explicitPlatform ?: group.platforms.firstOrNull() ?: group.groupId
-                    selectedGroup = group
-                    selectedStopId = nextStopId
-                    stopSuggestions = emptyList()
-                    prefs.edit().putString("stop_id", nextStopId).apply()
-                    scope.launch { refreshBoard(nextStopId) }
-                },
-                onSearchAddress = { query ->
-                    searchAddrJob?.cancel()
-                    if (query.trim().length < 3) {
-                        addressSuggestions = emptyList()
-                    } else {
-                        searchAddrJob = scope.launch {
-                            delay(350L)
-                            addressSuggestions = runCatching { DpoApiClient.geocodeAddress(query) }.getOrDefault(emptyList())
-                        }
-                    }
-                },
-                onSelectAddress = { addr ->
-                    userAddress = addr
-                    addressSuggestions = emptyList()
-                    prefs.edit()
-                        .putString("addr_label", addr.label)
-                        .putFloat("addr_lat", addr.lat.toFloat())
-                        .putFloat("addr_lon", addr.lon.toFloat())
-                        .apply()
-                    recomputeWalk(boardState, addr)
-                },
-                onClearAddress = {
-                    userAddress = null
-                    walkInfo = null
-                    prefs.edit().remove("addr_label").remove("addr_lat").remove("addr_lon").apply()
-                },
-                onRefresh = {
-                    scope.launch { refreshBoard(selectedStopId) }
-                },
-                onScheduleAlert = { dep ->
-                    val walkSec = walkInfo?.seconds ?: 300
-                    val msg = DepartureNotificationHelper.scheduleLeaveAlert(
-                        context = this@MainActivity,
-                        stopName = boardState?.stopName ?: selectedStopId,
-                        departure = dep,
-                        walkSeconds = walkSec
-                    )
-                    statusMessage = msg
-                    scope.launch {
-                        delay(4000L)
-                        statusMessage = null
-                    }
-                }
+        setContentView(webView)
+        webView.loadUrl("https://local.dpo.epaper/karolina/platform_2")
+    }
+
+    private fun jsonResponse(json: String): WebResourceResponse {
+        return WebResourceResponse(
+            "application/json",
+            "utf-8",
+            200,
+            "OK",
+            mapOf("Cache-Control" to "no-store"),
+            ByteArrayInputStream(json.toByteArray(Charsets.UTF_8))
+        )
+    }
+
+    private fun assetResponse(filename: String, mimeType: String): WebResourceResponse {
+        val stream = assets.open(filename)
+        return WebResourceResponse(mimeType, "utf-8", stream)
+    }
+
+    inner class AndroidBridge {
+        @JavascriptInterface
+        fun scheduleAlert(
+            stopName: String,
+            shortName: String,
+            vehicleNumber: String,
+            headsign: String,
+            targetTimestampSec: Long,
+            walkSeconds: Int
+        ): String {
+            val dep = DepartureItem(
+                tripId = "${shortName}_${targetTimestampSec}",
+                shortName = shortName,
+                mode = "TRAM",
+                headsign = headsign,
+                targetTimestampSec = targetTimestampSec,
+                wheelchairAccessible = false,
+                airCondition = false,
+                occupancyLevel = null,
+                occupancyInside = null,
+                occupancyPercentage = null,
+                vehicleNumber = vehicleNumber.toIntOrNull(),
+                vehicleModel = null,
+                vehicleLastStopName = null,
+                vehicleLat = null,
+                vehicleLng = null,
+                vehicleDelaySec = null,
             )
+            val msg = DepartureNotificationHelper.scheduleLeaveAlert(
+                context = this@MainActivity,
+                stopName = stopName,
+                departure = dep,
+                walkSeconds = walkSeconds
+            )
+            runOnUiThread {
+                Toast.makeText(this@MainActivity, msg, Toast.LENGTH_LONG).show()
+            }
+            return msg
         }
     }
 }
