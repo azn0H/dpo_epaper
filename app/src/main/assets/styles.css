@@ -47,41 +47,66 @@ body {
   gap: 10px;
 }
 
-/* --- Ovládací lišta nad e-paperem --- */
-.controls-bar {
+/* --- Sjednocený ovládací panel nad e-paperem --- */
+.control-panel {
   width: 100%;
   max-width: 1020px;
+  background: #2b2b2b;
+  border: 2px solid #181818;
+  border-radius: 14px;
+  overflow: visible;
+  color: var(--ep-header-text);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.controls-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  background: #303030;
-  border: 1px solid #484848;
-  border-radius: 10px;
-  padding: 10px 12px;
-  color: var(--ep-header-text);
+  padding: 10px 14px;
 }
 
-.search-wrap {
+.controls-row + .controls-row {
+  border-top: 1px solid #3c3c3c;
+}
+
+.controls-row-chips {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  background: #262626;
+}
+
+.controls-row-address {
+  background: #232323;
+  border-bottom-left-radius: 12px;
+  border-bottom-right-radius: 12px;
+}
+
+.search-wrap,
+.address-wrap {
   position: relative;
   flex: 1 1 260px;
-  min-width: 220px;
+  min-width: 210px;
 }
 
 .search-input {
   width: 100%;
   padding: 8px 12px;
-  border-radius: 6px;
-  border: 1px solid #5a5a5a;
-  background: #1f1f1f;
-  color: #f0f0f0;
+  border-radius: 8px;
+  border: 1px solid #4d4d4d;
+  background: #1a1a1a;
+  color: #f2f2f2;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 15px;
   outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .search-input:focus {
-  border-color: #b5b5b5;
+  border-color: var(--ep-paper);
+  background: #141414;
 }
 
 .search-results {
@@ -90,12 +115,12 @@ body {
   left: 0;
   right: 0;
   z-index: 100;
-  background: #2a2a2a;
+  background: #242424;
   border: 1px solid #555;
   border-radius: 8px;
-  max-height: 320px;
+  max-height: 300px;
   overflow-y: auto;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.55);
 }
 
 .search-result-item {
@@ -103,7 +128,7 @@ body {
   text-align: left;
   background: transparent;
   border: none;
-  border-bottom: 1px solid #3c3c3c;
+  border-bottom: 1px solid #353535;
   color: #eaeaea;
   padding: 9px 12px;
   cursor: pointer;
@@ -120,7 +145,7 @@ body {
 }
 
 .search-result-item:hover {
-  background: #3d3d3d;
+  background: #383838;
 }
 
 .search-result-routes {
@@ -132,30 +157,57 @@ body {
   max-width: 45%;
 }
 
-.quick-stops {
+.quick-stops,
+.platform-bar {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: 6px;
+}
+
+.platform-bar {
+  padding-top: 6px;
+  border-top: 1px dashed #3a3a3a;
+  font-size: 13px;
+  color: #cfcfcf;
+}
+
+.platform-bar-label {
+  font-weight: 700;
+  margin-right: 4px;
+  color: #eaeaea;
 }
 
 .quick-stop-btn,
 .control-btn,
 .platform-btn {
-  background: #3e3e3e;
+  background: #363636;
   color: #eaeaea;
-  border: 1px solid #585858;
-  border-radius: 6px;
-  padding: 6px 10px;
+  border: 1px solid #4e4e4e;
+  border-radius: 999px;
+  padding: 5px 12px;
   font-family: inherit;
   font-size: 14px;
   cursor: pointer;
-  transition: background 0.12s ease;
+  transition: background 0.12s ease, border-color 0.12s ease, transform 0.08s ease;
+}
+
+.control-btn {
+  border-radius: 8px;
+  padding: 7px 12px;
+}
+
+.control-btn-accent {
+  background: var(--ep-ink);
+  border-color: #666;
+  font-weight: 600;
 }
 
 .quick-stop-btn:hover,
 .control-btn:hover,
 .platform-btn:hover {
-  background: #505050;
+  background: #484848;
+  border-color: #777;
 }
 
 .quick-stop-btn.active,
@@ -166,68 +218,33 @@ body {
   font-weight: 700;
 }
 
-.controls-right {
+.controls-right,
+.address-actions {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+}
+
+.controls-right {
   margin-left: auto;
 }
 
 .sync-status {
   font-size: 13px;
-  color: #b8b8b8;
+  color: #b0b0b0;
   font-variant-numeric: tabular-nums;
-}
-
-/* --- Lišta adresy a chůze --- */
-.address-bar {
-  width: 100%;
-  max-width: 1020px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  background: #2b2b2b;
-  border: 1px solid #444;
-  border-radius: 8px;
-  padding: 8px 12px;
-  color: #dcdcdc;
-  font-size: 14px;
-}
-
-.address-wrap {
-  position: relative;
-  flex: 1 1 300px;
-  min-width: 240px;
 }
 
 .walk-info {
   font-size: 14px;
-  color: #cfcfcf;
+  font-weight: 500;
+  color: var(--ep-paper);
   font-variant-numeric: tabular-nums;
   margin-left: auto;
-}
-
-/* --- Lišta stanovišť --- */
-.platform-bar {
-  width: 100%;
-  max-width: 1020px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  background: #2b2b2b;
+  background: #303030;
   border: 1px solid #444;
   border-radius: 8px;
-  padding: 8px 12px;
-  color: #dcdcdc;
-  font-size: 14px;
-}
-
-.platform-bar-label {
-  font-weight: 700;
-  margin-right: 4px;
-  color: #eaeaea;
+  padding: 6px 10px;
 }
 
 /* --- Vlastní E-Paper rámeček --- */

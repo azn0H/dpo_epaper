@@ -14,54 +14,57 @@
 </head>
 <body>
   <div class="app-shell">
-    <!-- Ovládací lišta pro výběr zastávky -->
-    <header class="controls-bar">
-      <div class="search-wrap">
-        <label for="stopSearchInput" class="sr-only">Vyhledat zastávku</label>
-        <input
-          id="stopSearchInput"
-          type="text"
-          class="search-input"
-          placeholder="Hledat zastávku (např. Karolina, Hlavní nádraží, ÚAN)..."
-          autocomplete="off"
-        />
-        <div id="searchResults" class="search-results hidden" role="listbox"></div>
+    <!-- Sjednocený ovládací panel nad e-paperem -->
+    <header class="control-panel">
+      <div class="controls-row controls-row-top">
+        <div class="search-wrap">
+          <label for="stopSearchInput" class="sr-only">Vyhledat zastávku</label>
+          <input
+            id="stopSearchInput"
+            type="text"
+            class="search-input"
+            placeholder="🔍 Hledat zastávku (Karolina, ÚAN, Poruba…)"
+            autocomplete="off"
+          />
+          <div id="searchResults" class="search-results hidden" role="listbox"></div>
+        </div>
+
+        <div class="controls-right">
+          <button id="refreshBtn" class="control-btn control-btn-accent" type="button" title="Aktualizovat nyní">
+            ↻ Obnovit
+          </button>
+          <span id="syncStatus" class="sync-status">Načítám…</span>
+        </div>
       </div>
 
-      <div class="quick-stops" id="quickStops" aria-label="Rychlý výběr zastávek"></div>
+      <div class="controls-row controls-row-chips">
+        <div class="quick-stops" id="quickStops" aria-label="Rychlý výběr zastávek"></div>
+        <div id="platformBar" class="platform-bar hidden"></div>
+      </div>
 
-      <div class="controls-right">
-        <button id="refreshBtn" class="control-btn" type="button" title="Aktualizovat nyní">
-          ↻ Obnovit
-        </button>
-        <span id="syncStatus" class="sync-status">Načítám…</span>
+      <div class="controls-row controls-row-address">
+        <div class="address-wrap">
+          <label for="addressInput" class="sr-only">Moje adresa</label>
+          <input
+            id="addressInput"
+            type="text"
+            class="search-input address-input"
+            placeholder="🏠 Moje adresa (např. Nádražní 15, Ostrava)…"
+            autocomplete="off"
+          />
+          <div id="addressResults" class="search-results hidden" role="listbox"></div>
+        </div>
+        <div class="address-actions">
+          <button id="locateBtn" class="control-btn" type="button" title="Použít moji aktuální GPS polohu">
+            📍 Poloha
+          </button>
+          <button id="clearAddressBtn" class="control-btn hidden" type="button" title="Vymazat adresu">
+            ✕
+          </button>
+        </div>
+        <div id="walkInfo" class="walk-info">Zadej adresu nebo použij GPS pro výpočet chůze</div>
       </div>
     </header>
-
-    <!-- Zadání adresy pro výpočet, zda spoj stihnu -->
-    <div class="address-bar">
-      <div class="address-wrap">
-        <label for="addressInput" class="sr-only">Moje adresa</label>
-        <input
-          id="addressInput"
-          type="text"
-          class="search-input address-input"
-          placeholder="Moje adresa (např. Nádražní 15, Ostrava) — ukáže, zda spoj stihneš…"
-          autocomplete="off"
-        />
-        <div id="addressResults" class="search-results hidden" role="listbox"></div>
-      </div>
-      <button id="locateBtn" class="control-btn" type="button" title="Použít moji aktuální GPS polohu">
-        📍 Moje poloha
-      </button>
-      <button id="clearAddressBtn" class="control-btn hidden" type="button" title="Vymazat adresu">
-        ✕ Vymazat
-      </button>
-      <div id="walkInfo" class="walk-info">Zadej adresu pro výpočet chůze na zastávku</div>
-    </div>
-
-    <!-- Výběr stanoviště (nástupiště) pro vybranou zastávku -->
-    <div id="platformBar" class="platform-bar hidden"></div>
 
     <!-- Vlastní DPO E-Paper tabule -->
     <main class="epaper-frame" aria-live="polite">
