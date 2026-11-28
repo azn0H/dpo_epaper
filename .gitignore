@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.impeccable/
+*.keystore
+release.keystore
+.gradle/
+app/build/
+build/
