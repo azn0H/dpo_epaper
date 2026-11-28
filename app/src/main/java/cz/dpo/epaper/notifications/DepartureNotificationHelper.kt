@@ -6,23 +6,34 @@ import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.media.AudioAttributes
+import android.media.RingtoneManager
 import android.os.Build
 import cz.dpo.epaper.model.DepartureItem
 
 object DepartureNotificationHelper {
-    const val CHANNEL_ID = "dpo_departures_channel"
+    const val CHANNEL_ID = "dpo_departures_alert_v2"
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_BODY = "extra_body"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val soundUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            val audioAttrs = AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build()
+
             val channel = NotificationChannel(
                 CHANNEL_ID,
-                "Odjezdy DPO",
+                "Odjezdy DPO (se zvukem)",
                 NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = "Upozornění na odchod z adresy na zastávku"
+                setSound(soundUri, audioAttrs)
+                enableVibration(true)
+                vibrationPattern = longArrayOf(0, 250, 150, 250)
             }
             manager.createNotificationChannel(channel)
         }
