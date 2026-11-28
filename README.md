@@ -11,9 +11,7 @@ Nativní Android aplikace (Kotlin + Jetpack Compose), která komunikuje přímo 
 - Kliknutí na libovolný spoj naplánuje systémové upozornění před odchodem (s 90s rezervou)
 
 ## Jak získat `.apk` k instalaci na telefon
-1. **Přes GitHub Actions (bez instalace Android Studia):**
+ **Přes GitHub Actions (bez instalace Android Studia):**
    - Nahraj složku `dpo-epaper-android` do nového repozitáře na GitHubu.
    - Workflow `.github/workflows/build-apk.yml` automaticky sestaví `app-debug.apk`.
    - V záložce **Actions → Build Android APK → Artifacts** si stáhneš `dpo-epaper-debug-apk` a nainstaluješ do mobilu.
-2. **Lokálně v Android Studiu:**
-   - Otevři složku `C:\Users\honzi\.gemini\antigravity\scratch\dpo-epaper-android` v Android Studiu a zvol **Build → Build APK(s)**.
