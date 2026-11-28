@@ -112,7 +112,7 @@ class MainActivity : ComponentActivity() {
         }
 
         val container = FrameLayout(this).apply {
-            setBackgroundColor(0xFF242424.toInt())
+            setBackgroundColor(0xFFD5D5D5.toInt())
             addView(
                 webView,
                 FrameLayout.LayoutParams(
@@ -142,12 +142,12 @@ class MainActivity : ComponentActivity() {
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             window.insetsController?.setSystemBarsAppearance(
-                0,
+                WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
                 WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
             )
         }
         @Suppress("DEPRECATION")
-        window.statusBarColor = 0xFF242424.toInt()
+        window.statusBarColor = 0xFFD5D5D5.toInt()
 
         setContentView(container)
         webView.loadUrl("https://local.dpo.epaper/karolina/platform_2")
