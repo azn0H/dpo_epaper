@@ -15,6 +15,7 @@ object DepartureNotificationHelper {
     const val CHANNEL_ID = "dpo_departures_alert_v2"
     const val EXTRA_TITLE = "extra_title"
     const val EXTRA_BODY = "extra_body"
+    const val EXTRA_TARGET_TS_MS = "extra_target_ts_ms"
 
     fun ensureChannel(context: Context) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -56,12 +57,15 @@ object DepartureNotificationHelper {
 
         val ecvPart = departure.vehicleNumber?.let { " (EČV $it)" } ?: ""
         val walkMin = (walkSeconds + 59) / 60
-        val title = "Vyraz na zastávku $stopName!"
-        val body = "Linka ${departure.shortName}$ecvPart směr ${departure.headsign} — chůze ~$walkMin min."
+        val exactFmt = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault())
+        val exactTimeStr = exactFmt.format(java.util.Date(departure.targetTimestampSec * 1000L))
+        val title = "Vyraz na $stopName · Linka ${departure.shortName}$ecvPart"
+        val body = "Odjezd $exactTimeStr směr ${departure.headsign} (chůze ~$walkMin min)."
 
         val intent = Intent(context, DepartureAlarmReceiver::class.java).apply {
             putExtra(EXTRA_TITLE, title)
             putExtra(EXTRA_BODY, body)
+            putExtra(EXTRA_TARGET_TS_MS, departure.targetTimestampSec * 1000L)
         }
 
         val requestCode = departure.tripId.hashCode()
