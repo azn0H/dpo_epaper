@@ -267,27 +267,29 @@ export default function App() {
     localStorage.removeItem(ADDRESS_STORAGE_KEY);
   }, []);
 
+  useEffect(() => {
+    window.onNativeLocation = (lat: number, lon: number) => {
+      handleSelectAddress({
+        label: 'Moje aktuální poloha (GPS)',
+        lat: Number(lat),
+        lon: Number(lon),
+      });
+      setSyncStatus('GPS poloha načtena');
+    };
+    window.onNativeLocationError = (msg: string) => {
+      setSyncStatus(msg || 'Polohu se nepodařilo zjistit');
+    };
+    return () => {
+      delete window.onNativeLocation;
+      delete window.onNativeLocationError;
+    };
+  }, [handleSelectAddress]);
+
   const handleLocateGps = useCallback(() => {
     setSyncStatus('Zjišťuji GPS…');
-    if (window.AndroidBridge?.getCurrentLocationJson) {
-      try {
-        const res = JSON.parse(window.AndroidBridge.getCurrentLocationJson());
-        if (res.ok && res.lat && res.lon) {
-          handleSelectAddress({
-            label: 'Moje aktuální poloha (GPS)',
-            lat: Number(res.lat),
-            lon: Number(res.lon),
-          });
-          setSyncStatus('GPS poloha načtena');
-          return;
-        }
-        if (res.error && !navigator.geolocation) {
-          setSyncStatus(res.error);
-          return;
-        }
-      } catch {
-        // fallback to navigator.geolocation
-      }
+    if (window.AndroidBridge?.requestLocation) {
+      window.AndroidBridge.requestLocation();
+      return;
     }
 
     if (!navigator.geolocation) {
@@ -305,7 +307,11 @@ export default function App() {
         setSyncStatus('GPS poloha načtena');
       },
       (err) => {
-        setSyncStatus(`GPS chyba: ${err.message || 'povolte polohu'}`);
+        if (err.code === 1) {
+          setSyncStatus('Poloha je v prohlížeči zakázána — povol ji u ikony zámku.');
+        } else {
+          setSyncStatus(`GPS chyba: ${err.message || 'zapněte polohu'}`);
+        }
       },
       { enableHighAccuracy: true, timeout: 10000 }
     );

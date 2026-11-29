@@ -3,12 +3,17 @@ package cz.dpo.epaper
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.view.View
+import android.os.CancellationSignal
+import android.os.Looper
+import android.provider.Settings
 import android.view.WindowInsets
 import android.view.WindowInsetsController
 import android.webkit.GeolocationPermissions
@@ -22,6 +27,7 @@ import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import cz.dpo.epaper.model.DepartureItem
 import cz.dpo.epaper.network.DpoApiClient
@@ -30,10 +36,125 @@ import org.json.JSONObject
 import java.io.ByteArrayInputStream
 
 class MainActivity : ComponentActivity() {
+    private var pendingLocationRequest = false
+    private var askedLocationOnce = false
+
     private val requestPermissionsLauncher =
-        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { _ -> }
+        registerForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+            if (pendingLocationRequest) {
+                pendingLocationRequest = false
+                val granted = results[Manifest.permission.ACCESS_FINE_LOCATION] == true ||
+                    results[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+                if (granted) {
+                    fetchAndSendLocationToWeb()
+                } else {
+                    val canAskAgain = ActivityCompat.shouldShowRequestPermissionRationale(
+                        this, Manifest.permission.ACCESS_FINE_LOCATION
+                    ) || ActivityCompat.shouldShowRequestPermissionRationale(
+                        this, Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                    if (!canAskAgain && askedLocationOnce) {
+                        Toast.makeText(
+                            this,
+                            "Poloha je trvale zakázaná — povol ji v nastavení aplikace.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        openAppSettings()
+                    } else {
+                        sendLocationErrorToWeb("Přístup k poloze nebyl povolen.")
+                    }
+                }
+            }
+        }
 
     private lateinit var webView: WebView
+
+    private fun openAppSettings() {
+        val intent = Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.fromParts("package", packageName, null)
+        )
+        startActivity(intent)
+    }
+
+    private fun sendLocationToWeb(lat: Double, lon: Double) {
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.onNativeLocation && window.onNativeLocation($lat, $lon);",
+                null
+            )
+        }
+    }
+
+    private fun sendLocationErrorToWeb(msg: String) {
+        val escaped = msg.replace("'", "\\'")
+        runOnUiThread {
+            webView.evaluateJavascript(
+                "window.onNativeLocationError && window.onNativeLocationError('$escaped');",
+                null
+            )
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun fetchAndSendLocationToWeb() {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val providers = listOf(
+            LocationManager.GPS_PROVIDER,
+            LocationManager.NETWORK_PROVIDER,
+            LocationManager.PASSIVE_PROVIDER
+        )
+        var best: Location? = null
+        for (p in providers) {
+            val loc = runCatching { lm.getLastKnownLocation(p) }.getOrNull()
+            if (loc != null && (best == null || loc.accuracy < best.accuracy)) {
+                best = loc
+            }
+        }
+        if (best != null) {
+            sendLocationToWeb(best.latitude, best.longitude)
+            return
+        }
+
+        val activeProvider = when {
+            lm.isProviderEnabled(LocationManager.GPS_PROVIDER) -> LocationManager.GPS_PROVIDER
+            lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER) -> LocationManager.NETWORK_PROVIDER
+            else -> null
+        }
+        if (activeProvider == null) {
+            sendLocationErrorToWeb("Zapni prosím GPS polohu v telefonu.")
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            lm.getCurrentLocation(
+                activeProvider,
+                CancellationSignal(),
+                mainExecutor
+            ) { loc ->
+                if (loc != null) {
+                    sendLocationToWeb(loc.latitude, loc.longitude)
+                } else {
+                    sendLocationErrorToWeb("Polohu se nepodařilo zaměřit, zkus to znovu.")
+                }
+            }
+        } else {
+            @Suppress("DEPRECATION")
+            lm.requestSingleUpdate(
+                activeProvider,
+                object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        sendLocationToWeb(location.latitude, location.longitude)
+                    }
+                    @Deprecated("Deprecated in Java")
+                    override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {}
+                    override fun onProviderEnabled(provider: String) {}
+                    override fun onProviderDisabled(provider: String) {}
+                },
+                Looper.getMainLooper()
+            )
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -191,7 +312,7 @@ class MainActivity : ComponentActivity() {
 
     inner class AndroidBridge {
         @JavascriptInterface
-        fun getCurrentLocationJson(): String {
+        fun requestLocation(): String {
             val hasFine = ContextCompat.checkSelfPermission(
                 this@MainActivity, Manifest.permission.ACCESS_FINE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
@@ -199,47 +320,22 @@ class MainActivity : ComponentActivity() {
                 this@MainActivity, Manifest.permission.ACCESS_COARSE_LOCATION
             ) == PackageManager.PERMISSION_GRANTED
 
-            if (!hasFine && !hasCoarse) {
-                runOnUiThread {
-                    requestPermissionsLauncher.launch(
-                        arrayOf(
-                            Manifest.permission.ACCESS_FINE_LOCATION,
-                            Manifest.permission.ACCESS_COARSE_LOCATION
-                        )
-                    )
-                }
-                return JSONObject().apply {
-                    put("ok", false)
-                    put("error", "Povol prosím přístup k poloze.")
-                }.toString()
+            if (hasFine || hasCoarse) {
+                fetchAndSendLocationToWeb()
+                return "pending"
             }
 
-            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
-            val providers = listOf(
-                LocationManager.GPS_PROVIDER,
-                LocationManager.NETWORK_PROVIDER,
-                LocationManager.PASSIVE_PROVIDER
-            )
-            var best: Location? = null
-            for (p in providers) {
-                @SuppressLint("MissingPermission")
-                val loc = runCatching { lm.getLastKnownLocation(p) }.getOrNull()
-                if (loc != null && (best == null || loc.accuracy < best.accuracy)) {
-                    best = loc
-                }
+            pendingLocationRequest = true
+            askedLocationOnce = true
+            runOnUiThread {
+                requestPermissionsLauncher.launch(
+                    arrayOf(
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                    )
+                )
             }
-            return if (best != null) {
-                JSONObject().apply {
-                    put("ok", true)
-                    put("lat", best.latitude)
-                    put("lon", best.longitude)
-                }.toString()
-            } else {
-                JSONObject().apply {
-                    put("ok", false)
-                    put("error", "Poloha zatím není dostupná, zapni GPS.")
-                }.toString()
-            }
+            return "prompting"
         }
 
         @JavascriptInterface

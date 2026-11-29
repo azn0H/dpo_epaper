@@ -71,7 +71,7 @@ export interface GeocodeResult {
 declare global {
   interface Window {
     AndroidBridge?: {
-      getCurrentLocationJson?: () => string;
+      requestLocation?: () => string;
       scheduleAlert?: (
         stopName: string,
         shortName: string,
@@ -81,5 +81,7 @@ declare global {
         walkSeconds: number
       ) => string;
     };
+    onNativeLocation?: (lat: number, lon: number) => void;
+    onNativeLocationError?: (msg: string) => void;
   }
 }
